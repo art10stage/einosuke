@@ -25,34 +25,38 @@ function onFormSubmit(e) {
       Logger.log("企業名が特定できませんでした");
     }
 
-    // Step 1: Claude API で情報を濃くする
-    Logger.log("Step 1: 情報のエンリッチ開始");
+    // Step 1: フォーム生データをSlackに投稿
+    Logger.log("Step 1: フォーム生データをSlack投稿");
+    var rawMessageTs = SlackNotifier.postRawFormData(formData);
+
+    // Step 2: Claude API で情報を濃くする
+    Logger.log("Step 2: 情報のエンリッチ開始");
     var enrichedData = ClaudeApi.enrichAppointmentData(formData);
 
-    // Step 2: Slackに概要を投稿
-    Logger.log("Step 2: Slack投稿開始");
-    var messageTs = SlackNotifier.postAppointmentSummary(enrichedData);
+    // Step 3: Slackスレッドにエンリッチ概要を投稿
+    Logger.log("Step 3: エンリッチ概要をSlackスレッドに投稿");
+    SlackNotifier.postAppointmentSummary(enrichedData, rawMessageTs);
 
-    // Step 3: Web検索で企業情報を調査
-    Logger.log("Step 3: Web調査開始 - " + companyName);
+    // Step 4: Web検索で企業情報を調査
+    Logger.log("Step 4: Web調査開始 - " + companyName);
     var searchResults = WebResearcher.searchCompany(companyName);
 
-    // Step 4: Claude API で調査レポートを生成
-    Logger.log("Step 4: 調査レポート生成開始");
+    // Step 5: Claude API で調査レポートを生成
+    Logger.log("Step 5: 調査レポート生成開始");
     var reportContent = ClaudeApi.generateCompanyReport(
       companyName,
       searchResults,
       formData
     );
 
-    // Step 5: Googleドキュメントにレポートを作成
-    Logger.log("Step 5: Googleドキュメント作成開始");
+    // Step 6: Googleドキュメントにレポートを作成
+    Logger.log("Step 6: Googleドキュメント作成開始");
     var docUrl = DocCreator.createReport(companyName, reportContent, formData);
 
-    // Step 6: Slackスレッドにレポートとドキュメントリンクを投稿
-    Logger.log("Step 6: Slackスレッド返信投稿開始");
+    // Step 7: Slackスレッドにレポートとドキュメントリンクを投稿
+    Logger.log("Step 7: Slackスレッド返信投稿開始");
     var reportSummary = createThreadSummary(reportContent);
-    SlackNotifier.postCompanyReportThread(messageTs, reportSummary, docUrl);
+    SlackNotifier.postCompanyReportThread(rawMessageTs, reportSummary, docUrl);
 
     Logger.log("全処理完了");
   } catch (error) {
@@ -141,11 +145,23 @@ function createThreadSummary(reportContent) {
 function testRun() {
   var testEvent = {
     namedValues: {
+      アポインターID: ["AP-001"],
       企業名: ["株式会社テスト"],
+      アポ取得日: ["2026-03-09"],
+      商談日: ["2026-03-15"],
       担当者名: ["山田太郎"],
+      メールアドレス: ["yamada@test-corp.co.jp"],
       電話番号: ["03-1234-5678"],
-      アポ日時: ["2026-03-15 14:00"],
-      備考: ["Webサイトのリニューアルに興味あり"],
+      部署: ["人事部"],
+      役職: ["採用担当マネージャー"],
+      決裁権有無: ["あり"],
+      採用予定人数: ["5名"],
+      対象卒年: ["27,28"],
+      他社利用状況: ["マイナビ、リクナビを利用中"],
+      課題感: ["母集団形成に苦戦しており、理系学生の応募が少ない"],
+      ヒアリング内容: [
+        "来期の採用計画を策定中。特に理系エンジニア職の採用を強化したい意向。現状の採用チャネルでは目標充足率が60%程度にとどまっている。",
+      ],
     },
   };
 

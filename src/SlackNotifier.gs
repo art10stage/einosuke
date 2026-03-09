@@ -38,21 +38,76 @@ var SlackNotifier = {
   },
 
   /**
-   * チャンネルにアポ取得概要を投稿する
-   * @param {Object} enrichedData - Claude で濃くした情報
+   * フォーム生データを整形してチャンネルに投稿する
+   * @param {Object} formData - フォームの回答データ
    * @return {string} メッセージのタイムスタンプ (ts) - スレッド返信用
    */
-  postAppointmentSummary: function (enrichedData) {
+  postRawFormData: function (formData) {
+    var channelId = Config.get(Config.SLACK_CHANNEL_ID);
+
+    // 表示順序を定義
+    var fieldGroups = [
+      ["アポインターID"],
+      ["企業名", "アポ取得日", "商談日"],
+      ["担当者名", "メールアドレス", "電話番号", "部署", "役職"],
+      ["決裁権有無", "採用予定人数", "対象卒年"],
+      ["他社利用状況", "課題感", "ヒアリング内容"],
+    ];
+
+    var lines = [":memo: *アポ取得報告*\n"];
+    var usedKeys = {};
+
+    for (var g = 0; g < fieldGroups.length; g++) {
+      var group = fieldGroups[g];
+      for (var f = 0; f < group.length; f++) {
+        var key = group[f];
+        var value = formData[key] || "（未入力）";
+        lines.push("*" + key + ":* " + value);
+        usedKeys[key] = true;
+      }
+      lines.push(""); // グループ間に空行
+    }
+
+    // 定義外の項目があれば末尾に追加
+    var keys = Object.keys(formData);
+    for (var i = 0; i < keys.length; i++) {
+      if (!usedKeys[keys[i]]) {
+        lines.push("*" + keys[i] + ":* " + formData[keys[i]]);
+      }
+    }
+
+    var payload = {
+      channel: channelId,
+      text: lines.join("\n"),
+      unfurl_links: false,
+    };
+
+    var result = this.apiCall("chat.postMessage", payload);
+    Logger.log("フォーム生データ投稿成功 - ts: " + result.ts);
+    return result.ts;
+  },
+
+  /**
+   * チャンネルまたはスレッドにアポ取得概要を投稿する
+   * @param {Object} enrichedData - Claude で濃くした情報
+   * @param {string} [threadTs] - スレッド返信にする場合の親メッセージts
+   * @return {string} メッセージのタイムスタンプ (ts)
+   */
+  postAppointmentSummary: function (enrichedData, threadTs) {
     var channelId = Config.get(Config.SLACK_CHANNEL_ID);
 
     var text =
-      ":handshake: *新規アポ取得通知*\n\n" + enrichedData.summary;
+      ":handshake: *AI分析概要*\n\n" + enrichedData.summary;
 
     var payload = {
       channel: channelId,
       text: text,
       unfurl_links: false,
     };
+
+    if (threadTs) {
+      payload.thread_ts = threadTs;
+    }
 
     var result = this.apiCall("chat.postMessage", payload);
     Logger.log("Slack投稿成功 - ts: " + result.ts);

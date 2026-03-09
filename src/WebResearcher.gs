@@ -17,6 +17,7 @@ var WebResearcher = {
     var queries = [
       companyName + " 企業情報 会社概要",
       companyName + " ニュース 最新",
+      companyName + " 新卒採用 求人",
     ];
 
     var allResults = [];
