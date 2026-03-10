@@ -31,7 +31,7 @@ function onFormSubmit(e) {
 
     // Step 2: Slackに概要を投稿
     Logger.log("Step 2: Slack投稿開始");
-    var messageTs = SlackNotifier.postAppointmentSummary(enrichedData);
+    var messageTs = SlackNotifier.postAppointmentSummary(enrichedData, formData, companyName);
 
     // Step 3: Web検索で企業情報を調査
     Logger.log("Step 3: Web調査開始 - " + companyName);
